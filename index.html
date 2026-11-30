@@ -615,12 +615,14 @@ function openDay(i){
   }
   sheet.scrollTop = 0;
   document.body.classList.add('open');
+  typeof paintTG === 'function' && paintTG();
   list.style.overflowY = 'hidden';
   if (usingKeyboard) closeBtn.focus({preventScroll:true});
 }
 function closeDay(){
   if (!document.body.classList.contains('open')) return;
   document.body.classList.remove('open');
+  typeof paintTG === 'function' && paintTG();
   list.style.overflowY = '';
   sBody.innerHTML = '';
   if (lastEl && lastEl.blur) usingKeyboard ? lastEl.focus({preventScroll:true}) : lastEl.blur();
@@ -640,16 +642,25 @@ sheet.addEventListener('touchend', e => {
 });
 </script>
 <script>
+/* цвет шапки и низа Telegram = фон календаря; при открытой шторке — затемнённый, как страница под ней */
+const TG_BG = '#b0c0d0', TG_BG_DIM = '#747e88';
+function paintTG(){
+  if (!IN_TG) return;
+  const c = document.body.classList.contains('open') ? TG_BG_DIM : TG_BG;
+  try { TG.setHeaderColor && TG.setHeaderColor(c); } catch(_) {}
+  try { TG.setBackgroundColor && TG.setBackgroundColor(TG_BG); } catch(_) {}
+  try { TG.setBottomBarColor && TG.setBottomBarColor(c); } catch(_) {}
+}
 /* Telegram: на весь экран, без закрытия свайпом, цвета под макет */
 (function(){
   if (!IN_TG) return;
-  try {
-    TG.ready(); TG.expand();
-    TG.disableVerticalSwipes && TG.disableVerticalSwipes();
-    TG.setHeaderColor && TG.setHeaderColor('#b0c0d0');
-    TG.setBackgroundColor && TG.setBackgroundColor('#b0c0d0');
-    TG.setBottomBarColor && TG.setBottomBarColor('#b0c0d0');
-  } catch(e) {}
+  const safe = f => { try { f(); } catch(_) {} };     // каждая команда отдельно: одна неподдержанная не мешает остальным
+  safe(() => TG.ready()); safe(() => TG.expand());
+  safe(() => TG.disableVerticalSwipes && TG.disableVerticalSwipes());
+  paintTG();
+  /* некоторые версии Telegram перекрашивают шапку после загрузки — повторяем */
+  [150, 600, 1500].forEach(ms => setTimeout(paintTG, ms));
+  ['themeChanged', 'viewportChanged', 'activated', 'fullscreenChanged'].forEach(ev => safe(() => TG.onEvent(ev, paintTG)));
 })();
 /* аналитика: открытие календаря и клики по ссылкам/файлам в шторке */
 track('открыл календарь');
