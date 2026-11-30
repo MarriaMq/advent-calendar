@@ -206,6 +206,13 @@
   .row .tx b{display:block;font-weight:500;font-size:14px;line-height:1.25}
   .row .tx small{display:block;font-size:11px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .row .go{flex:none;font-size:16px;color:var(--muted)}
+  .sheet .cover[hidden]{display:none}
+  .speed{display:flex;gap:6px;margin:-6px 0 18px}
+  .speed button{font-size:12px;line-height:1;padding:8px 12px;border-radius:999px;background:var(--surface);color:var(--ink)}
+  .speed button.on{background:var(--ink);color:var(--paper)}
+  .bullets{list-style:none;margin:0 0 14px}
+  .bullets li{position:relative;padding-left:18px;font-size:15px;line-height:1.5;margin-bottom:4px}
+  .bullets li::before{content:"•";position:absolute;left:2px;top:0}
   .video{position:relative;aspect-ratio:16/9;background:rgba(27,27,27,.08);margin:6px 0 16px;overflow:hidden}
   .video iframe,.video video{position:absolute;inset:0;width:100%;height:100%;border:0}
   .video .vph{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px}
@@ -554,13 +561,15 @@ canvas.addEventListener('click', e => {
 const sheet = document.getElementById('sheet'), closeBtn = document.getElementById('closeBtn');
 function videoHTML(src){
   if (!src) return `<div class="video"><div class="vph">здесь будет видео</div></div>`;
-  if (/\.(mp4|webm|mov)(\?|$)/i.test(src)) return `<div class="video"><video src="${esc(src)}" controls playsinline preload="metadata" controlslist="nodownload" disableremoteplayback oncontextmenu="return false"></video></div>`;
+  if (/\.(mp4|webm|mov)(\?|$)/i.test(src)) return `<div class="video"><video src="${esc(src)}" controls playsinline preload="metadata" controlslist="nodownload" disableremoteplayback oncontextmenu="return false"></video></div>
+    <div class="speed" role="group" aria-label="скорость">${[1,1.25,1.5,2].map(r => `<button type="button" data-rate="${r}"${r===1?' class="on"':''}>${String(r).replace('.',',')}×</button>`).join('')}</div>`;
   return `<div class="video"><iframe src="${esc(src)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
 }
 function blockHTML(b){
   if ('video' in b) return videoHTML(b.video);
   if (b.heading)    return `<h3>${esc(b.heading)}</h3>`;
-  if (b.text)       return b.text.split(/\n\n+/).map(p => `<p>${esc(p)}</p>`).join('');
+  if (b.text)       return b.text.split(/\n\n+/).map(p => `<p>${esc(p).replace(/\n/g,'<br>')}</p>`).join('');
+  if (b.bullets)    return `<ul class="bullets">${b.bullets.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
   if (b.steps)      return `<ol class="steps">${b.steps.map(s => `<li>${esc(typeof s === 'string' ? s : s.text)}</li>`).join('')}</ol>`;
   if (b.file)       return `<a class="row" href="${esc(b.file)}" download><span class="ic" aria-hidden="true">↓</span>
                        <span class="tx"><b>${esc(b.name || 'Скачать файл')}</b><small>${esc(b.size || '')}</small></span></a>`;
@@ -568,6 +577,14 @@ function blockHTML(b){
                        <span class="tx"><b>${esc(b.name || b.link)}</b><small>${esc(b.note || new URL(b.link).hostname)}</small></span><span class="go" aria-hidden="true">›</span></a>`;
   return '';
 }
+sBody.addEventListener('click', e => {
+  const b = e.target.closest('[data-rate]'); if (!b) return;
+  const v = b.parentElement.previousElementSibling && b.parentElement.previousElementSibling.querySelector('video');
+  if (!v) return;
+  v.playbackRate = Number(b.dataset.rate);
+  b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  haptic('impact','light');
+});
 let lastEl = null, usingKeyboard = false;
 addEventListener('keydown', e => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') usingKeyboard = true; if (e.key === 'Escape') closeDay(); });
 addEventListener('pointerdown', () => usingKeyboard = false, true);
@@ -588,8 +605,14 @@ function openDay(i){
     sBody.innerHTML = `<div class="soon">${LOCK_SVG}<span><b>${esc(d.tag || 'задание')} откроется ${longDate(dt)}</b>
       <small>((${dd(dt)})) ${WD[dt.getDay()]}, ${n === 1 ? 'уже завтра' : `через ${n} ${plural(n,'день','дня','дней')}`}</small></span></div>
       <p>${esc(d.desc.replace(/\n/g,' '))}</p>`;
-  } else
-  sBody.innerHTML = (SERVER_DAYS[i] || [{ text: d.desc.replace(/\n/g,' ') }, { video:'' }]).map(blockHTML).join('');
+  }
+  const blocks = soon ? null : (SERVER_DAYS[i] || [{ text: d.desc.replace(/\n/g,' ') }, { video:'' }]);
+  const hasVideo = !!blocks && blocks.some(b => b && b.video);
+  sImg.hidden = hasVideo;                                   // есть видео — оно встаёт вместо фото
+  if (blocks) {
+    const ordered = hasVideo ? blocks.filter(b => b.video).concat(blocks.filter(b => !b.video)) : blocks;
+    sBody.innerHTML = ordered.map(blockHTML).join('');
+  }
   sheet.scrollTop = 0;
   document.body.classList.add('open');
   list.style.overflowY = 'hidden';
