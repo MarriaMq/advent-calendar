@@ -688,8 +688,13 @@ function paintTG(){
   ['themeChanged', 'viewportChanged', 'activated', 'fullscreenChanged'].forEach(ev => safe(() => TG.onEvent(ev, paintTG)));
 })();
 /* аналитика: открытие календаря и клики по ссылкам/файлам в шторке */
-track('открыл календарь');
 loadAccess();
+/* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
+setTimeout(() => {
+  let diag = 'b12';
+  try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}`; } catch(_) {}
+  track('открыл календарь', '', diag);
+}, 1500);
 sBody.addEventListener('click', e => {
   const a = e.target.closest('a.row'); if (!a) return;
   const i = curDay;
