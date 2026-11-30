@@ -16,6 +16,9 @@
     --white:#ffffff;       /* текст открытых дней, шапка, подзаголовок */
     --ink:#1b1b1b;         /* заголовок new ((conten advent)) calendar и текст кнопки клуба */
     --k:.3611px; --kt:.3611px;
+    /* отступы от краёв: системные + Telegram (в полноэкранном режиме сверху его круглые кнопки) */
+    --safe-top:max(env(safe-area-inset-top,0px), calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)));
+    --safe-bottom:max(var(--safe-bottom), var(--tg-safe-area-inset-bottom,0px));
   }
   *{box-sizing:border-box;margin:0;padding:0}
   /* страница сама не прокручивается и не оттягивается — прокручивается только лента */
@@ -31,7 +34,7 @@
   /* ---------- закреплённая шапка ---------- */
   .top{
     position:fixed;top:0;left:0;right:0;z-index:20;background:var(--bg);
-    padding-top:env(safe-area-inset-top,0px);
+    padding-top:var(--safe-top);
   }
   .top-in{position:relative;width:calc(var(--kt) * 1080);height:calc(var(--kt) * 650);margin:0 auto}   /* воздух под подзаголовком */
   .head span{
@@ -131,7 +134,7 @@
   @keyframes twinkle{0%,100%{opacity:1;transform:rotate(0) scale(1)}50%{opacity:.6;transform:rotate(14deg) scale(.92)}}
 
   .toast{
-    position:fixed;left:50%;bottom:calc(var(--k) * 210 + env(safe-area-inset-bottom,0px));z-index:36;
+    position:fixed;left:50%;bottom:calc(var(--k) * 210 + var(--safe-bottom));z-index:36;
     transform:translate(-50%,10px);opacity:0;pointer-events:none;
     padding:9px 16px;border-radius:999px;background:rgba(27,27,27,.72);color:var(--white);
     font-size:13px;white-space:nowrap;transition:opacity .25s ease, transform .25s ease;
@@ -141,7 +144,7 @@
   /* ---------- плавающая кнопка клуба ---------- */
   .club{
     position:fixed;left:50%;z-index:35;
-    bottom:calc(var(--k) * 70 + env(safe-area-inset-bottom,0px));
+    bottom:calc(var(--k) * 70 + var(--safe-bottom));
     width:calc(var(--k) * 524);height:calc(var(--k) * 82);min-height:40px;
     transform:translateX(-50%);
     transition:transform .35s ease, opacity .3s ease;
@@ -168,7 +171,7 @@
   .gate-btn span{display:inline-block;transform:scaleY(1.1)}
 
   /* ---------- переключатель для админов ---------- */
-  .admin-btn{position:fixed;z-index:36;left:50%;transform:translateX(-50%);bottom:calc(var(--k) * 172 + env(safe-area-inset-bottom,0px));white-space:nowrap;
+  .admin-btn{position:fixed;z-index:36;left:50%;transform:translateX(-50%);bottom:calc(var(--k) * 172 + var(--safe-bottom));white-space:nowrap;
     padding:7px 12px;border-radius:999px;background:rgba(27,27,27,.55);color:var(--white);font-size:11px;letter-spacing:.01em}
   .admin-btn.on{background:var(--ink)}
   .admin-btn[hidden]{display:none}
@@ -178,11 +181,11 @@
   .scrim{position:fixed;inset:0;z-index:40;background:rgba(27,27,27,.4);opacity:0;pointer-events:none;transition:opacity .35s ease}
   .sheet{
     position:fixed;left:0;right:0;bottom:0;z-index:50;
-    max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;
+    max-height:92vh;max-height:calc(100dvh - var(--safe-top) - 10px);overflow-y:auto;overscroll-behavior:contain;
     --paper:#f4f2ee;--ink:#1b1b1b;--muted:rgba(27,27,27,.55);--line:rgba(27,27,27,.14);
     --surface:rgba(27,27,27,.06);--surface-press:rgba(27,27,27,.11);
     background:var(--paper);color:var(--ink);border-radius:18px 18px 0 0;
-    padding:10px 16px calc(28px + env(safe-area-inset-bottom));
+    padding:10px 16px calc(28px + var(--safe-bottom));
     transform:translateY(105%);transition:transform .5s cubic-bezier(.2,.8,.2,1);
   }
   .open .scrim{opacity:1;pointer-events:auto}
@@ -670,6 +673,10 @@ function paintTG(){
   const safe = f => { try { f(); } catch(_) {} };     // каждая команда отдельно: одна неподдержанная не мешает остальным
   safe(() => TG.ready()); safe(() => TG.expand());
   safe(() => TG.disableVerticalSwipes && TG.disableVerticalSwipes());
+  /* на телефоне — во весь экран, без белой полосы Telegram с названием (как в других мини-аппах) */
+  const phone = /^(ios|android)/.test(TG.platform || '');
+  safe(() => { if (phone && TG.requestFullscreen && TG.isVersionAtLeast && TG.isVersionAtLeast('8.0') && !TG.isFullscreen) TG.requestFullscreen(); });
+  ['fullscreenChanged', 'safeAreaChanged', 'contentSafeAreaChanged'].forEach(ev => safe(() => TG.onEvent(ev, () => { try { fit(); } catch(_) {} })));
   paintTG();
   /* некоторые версии Telegram перекрашивают шапку после загрузки — повторяем */
   [150, 600, 1500].forEach(ms => setTimeout(paintTG, ms));
