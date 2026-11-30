@@ -554,7 +554,7 @@ canvas.addEventListener('click', e => {
 const sheet = document.getElementById('sheet'), closeBtn = document.getElementById('closeBtn');
 function videoHTML(src){
   if (!src) return `<div class="video"><div class="vph">здесь будет видео</div></div>`;
-  if (/\.(mp4|webm|mov)(\?|$)/i.test(src)) return `<div class="video"><video src="${esc(src)}" controls playsinline preload="metadata"></video></div>`;
+  if (/\.(mp4|webm|mov)(\?|$)/i.test(src)) return `<div class="video"><video src="${esc(src)}" controls playsinline preload="metadata" controlslist="nodownload" disableremoteplayback oncontextmenu="return false"></video></div>`;
   return `<div class="video"><iframe src="${esc(src)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
 }
 function blockHTML(b){
