@@ -577,6 +577,18 @@ function blockHTML(b){
                        <span class="tx"><b>${esc(b.name || b.link)}</b><small>${esc(b.note || new URL(b.link).hostname)}</small></span><span class="go" aria-hidden="true">›</span></a>`;
   return '';
 }
+/* аналитика видео: включил / посмотрел половину / досмотрел — по одному разу за открытие шторки */
+let vidSent = {};
+sBody.addEventListener('play', e => {
+  if (e.target.tagName !== 'VIDEO' || vidSent.play) return;
+  vidSent.play = 1; track('включил видео', curDay >= 0 ? dayLabel(curDay) : '');
+}, true);
+sBody.addEventListener('timeupdate', e => {
+  const v = e.target; if (v.tagName !== 'VIDEO' || !v.duration) return;
+  const p = v.currentTime / v.duration, day = curDay >= 0 ? dayLabel(curDay) : '';
+  if (p >= 0.5 && !vidSent.half) { vidSent.half = 1; track('посмотрел половину видео', day); }
+  if (p >= 0.95 && !vidSent.done) { vidSent.done = 1; track('досмотрел видео', day); }
+}, true);
 sBody.addEventListener('click', e => {
   const b = e.target.closest('[data-rate]'); if (!b) return;
   const v = b.parentElement.previousElementSibling && b.parentElement.previousElementSibling.querySelector('video');
@@ -613,6 +625,7 @@ function openDay(i){
     const ordered = hasVideo ? blocks.filter(b => b.video).concat(blocks.filter(b => !b.video)) : blocks;
     sBody.innerHTML = ordered.map(blockHTML).join('');
   }
+  vidSent = {};
   sheet.scrollTop = 0;
   document.body.classList.add('open');
   typeof paintTG === 'function' && paintTG();
