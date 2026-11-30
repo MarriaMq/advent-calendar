@@ -700,8 +700,10 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b13';
-  try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}${FS_ERR ? ' · fs:' + FS_ERR : ''} · ${typeof TG.requestFullscreen}`; } catch(_) {}
+  let diag = 'b14';
+  try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
+  /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
+  try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
   track('открыл календарь', '', diag);
 }, 1500);
 sBody.addEventListener('click', e => {
