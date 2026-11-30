@@ -559,14 +559,14 @@ canvas.addEventListener('click', e => {
 
 /* ---------- шторка ---------- */
 const sheet = document.getElementById('sheet'), closeBtn = document.getElementById('closeBtn');
-function videoHTML(src){
+function videoHTML(src, poster){
   if (!src) return `<div class="video"><div class="vph">здесь будет видео</div></div>`;
-  if (/\.(mp4|webm|mov)(\?|$)/i.test(src)) return `<div class="video"><video src="${esc(src)}" controls playsinline preload="metadata" controlslist="nodownload" disableremoteplayback oncontextmenu="return false"></video></div>
+  if (/\.(mp4|webm|mov)(\?|$)/i.test(src)) return `<div class="video"><video src="${esc(src)}"${poster ? ` poster="${esc(poster)}"` : ''} controls playsinline preload="metadata" controlslist="nodownload" disableremoteplayback oncontextmenu="return false"></video></div>
     <div class="speed" role="group" aria-label="скорость">${[1,1.25,1.5,2].map(r => `<button type="button" data-rate="${r}"${r===1?' class="on"':''}>${String(r).replace('.',',')}×</button>`).join('')}</div>`;
   return `<div class="video"><iframe src="${esc(src)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
 }
 function blockHTML(b){
-  if ('video' in b) return videoHTML(b.video);
+  if ('video' in b) return videoHTML(b.video, b.poster || (b.video && curDay >= 0 ? `posters/${String(curDay+1).padStart(2,'0')}.webp` : ''));   // обложка: posters/NN.webp (NN как у фото дня)
   if (b.heading)    return `<h3>${esc(b.heading)}</h3>`;
   if (b.text)       return b.text.split(/\n\n+/).map(p => `<p>${esc(p).replace(/\n/g,'<br>')}</p>`).join('');
   if (b.bullets)    return `<ul class="bullets">${b.bullets.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
