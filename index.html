@@ -339,6 +339,11 @@ BOX.forEach((b, i) => { if (BOX[i+1]) b[2] = BOX[i+1][0] - b[0]; });            
 ['gesturestart','gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), {passive:false}));
 const TG = window.Telegram && window.Telegram.WebApp;
 const IN_TG = !!(TG && TG.platform && TG.platform !== 'unknown');
+/* сразу при загрузке — развернуть на весь экран (не ждём, пока отрисуется лента) */
+if (IN_TG) {
+  try { TG.expand(); } catch(_) {}
+  try { if (/^(ios|android)/.test(TG.platform) && TG.requestFullscreen && TG.isVersionAtLeast('8.0') && !TG.isFullscreen) TG.requestFullscreen(); } catch(_) {}
+}
 
 /* ---------- аналитика: каждое действие — строка в Google Таблице ---------- */
 const STATS_URL = "https://script.google.com/macros/s/AKfycbzNldmjdS5F-oIfS8IR20A2M3Cl3ssqi7E7g0dXafEZu5NhJDkLYNjAotMqlMMO982y-A/exec";   // адрес веб-приложения Apps Script (…/exec); пусто — ничего не отправляется
