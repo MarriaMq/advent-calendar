@@ -339,7 +339,9 @@ BOX.forEach((b, i) => { if (BOX[i+1]) b[2] = BOX[i+1][0] - b[0]; });            
 const TG = window.Telegram && window.Telegram.WebApp;
 const IN_TG = !!(TG && TG.platform && TG.platform !== 'unknown');
 /* сразу при загрузке — развернуть на весь экран (не ждём, пока отрисуется лента) */
+let FS_ERR = '';
 if (IN_TG) {
+  try { TG.onEvent('fullscreenFailed', e => { FS_ERR = (e && e.error) || 'failed'; }); } catch(_) {}
   try { TG.expand(); } catch(_) {}
   try { if (/^(ios|android)/.test(TG.platform) && TG.requestFullscreen && TG.isVersionAtLeast('8.0') && !TG.isFullscreen) TG.requestFullscreen(); } catch(_) {}
 }
@@ -698,8 +700,8 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b12';
-  try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}`; } catch(_) {}
+  let diag = 'b13';
+  try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}${FS_ERR ? ' · fs:' + FS_ERR : ''} · ${typeof TG.requestFullscreen}`; } catch(_) {}
   track('открыл календарь', '', diag);
 }, 1500);
 sBody.addEventListener('click', e => {
