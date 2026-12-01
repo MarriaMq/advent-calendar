@@ -402,7 +402,7 @@ canvas.innerHTML = DAYS.map((d, i) => {
     </div>
     ${d.open ? `<button class="open-btn" data-open data-top="${BT[i + 1]}" style="right:${u(623 - (BX[i + 1] || 0))}">${esc(d.btn || 'открыть')}</button>` : ''}
     <button class="ph" style="width:${u(w)};height:calc(var(--k) * ${h} + 1px)" aria-label="${esc(d.title.replace(/\n/g,' '))}${d.open ? '' : ' — доступно в клубе'}">
-      <span class="pl"><img src="photos/${String(i+1).padStart(2,'0')}.webp" alt="" decoding="async"${i > 3 ? ' loading="lazy"' : ''}></span>
+      <span class="pl"><img src="photos/${String(i+1).padStart(2,'0')}.webp" alt="" decoding="async"></span>
       ${d.open ? '' : `<span class="lock" style="top:${u(LT[i + 1] ?? 100)};left:${u(LX[i + 1] || 0)};right:${u(-(LX[i + 1] || 0))}">${LOCK_SVG}<span>((материал доступен\nтолько в клубе))</span></span>`}
     </button>
   </section>`;
