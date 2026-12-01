@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Content Advent Calendar</title>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://advent-kalendar.pages.dev">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   /* Всё построено в единицах макета: ширина макета = 1080.
@@ -399,7 +402,7 @@ canvas.innerHTML = DAYS.map((d, i) => {
     </div>
     ${d.open ? `<button class="open-btn" data-open data-top="${BT[i + 1]}" style="right:${u(623 - (BX[i + 1] || 0))}">${esc(d.btn || 'открыть')}</button>` : ''}
     <button class="ph" style="width:${u(w)};height:calc(var(--k) * ${h} + 1px)" aria-label="${esc(d.title.replace(/\n/g,' '))}${d.open ? '' : ' — доступно в клубе'}">
-      <span class="pl"><img src="photos/${String(i+1).padStart(2,'0')}.webp" alt="" decoding="async"></span>
+      <span class="pl"><img src="photos/${String(i+1).padStart(2,'0')}.webp" alt="" decoding="async"${i > 3 ? ' loading="lazy"' : ''}></span>
       ${d.open ? '' : `<span class="lock" style="top:${u(LT[i + 1] ?? 100)};left:${u(LX[i + 1] || 0)};right:${u(-(LX[i + 1] || 0))}">${LOCK_SVG}<span>((материал доступен\nтолько в клубе))</span></span>`}
     </button>
   </section>`;
@@ -539,17 +542,43 @@ function setupAdmin(){
   paint(); b.hidden = false;
   b.onclick = () => { SHOW_ALL = !SHOW_ALL; try { sessionStorage.setItem('advAll', SHOW_ALL ? '1' : '0'); } catch(_) {} paint(); haptic('impact','light'); };
 }
+/* ответ сервера запоминается на телефоне на 5 часов (пропуск на видео живёт 6):
+   повторное открытие показывает календарь сразу, без ожидания Google */
+const ACC_KEY = 'advAcc1', ACC_TTL = 5 * 3600 * 1000;
+const kyivToday = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kiev' }).format(new Date()); } catch(_) { return ''; } };
+const myId = () => { try { return String(TG.initDataUnsafe.user.id || ''); } catch(_) { return ''; } };
+function applyAccess(r){
+  SERVER_DAYS = r.days || {};
+  if (r.admin) setupAdmin();
+  setGate('ok');
+  warmVideos();
+}
+/* заранее «будим» видео: Cloudflare проверяет пропуск, пока человек ещё листает календарь */
+function warmVideos(){
+  Object.values(SERVER_DAYS).forEach(bl => (bl || []).forEach(b => {
+    if (b && typeof b.video === 'string' && /^https:\/\/advent-kalendar\.pages\.dev\/v\//.test(b.video))
+      try { fetch(b.video, { method: 'HEAD', mode: 'no-cors', cache: 'no-store' }).catch(() => {}); } catch(_) {}
+  }));
+}
+function cachedAccess(){
+  try {
+    const c = JSON.parse(localStorage.getItem(ACC_KEY) || 'null');
+    if (c && c.id && c.id === myId() && c.r && c.r.today === kyivToday() && Date.now() - c.t < ACC_TTL) return c.r;
+  } catch(_) {}
+  return null;
+}
 function loadAccess(){
   if (!STATS_URL || !INIT) return setGate('tg');
+  const hit = cachedAccess();
+  if (hit) return applyAccess(hit);
   setGate('loading');
   fetch(STATS_URL, { method: 'POST', body: JSON.stringify({ action: 'content', initData: INIT }) })
     .then(r => r.json())
     .then(r => {
       if (!r || !r.ok) return setGate(r && r.error === 'auth' ? 'auth' : 'error');
       if (!r.paid) return setGate('pay');
-      SERVER_DAYS = r.days || {};
-      if (r.admin) setupAdmin();
-      setGate('ok');
+      try { localStorage.setItem(ACC_KEY, JSON.stringify({ id: myId(), t: Date.now(), r })); } catch(_) {}
+      applyAccess(r);
     })
     .catch(() => setGate('error'));
 }
@@ -700,7 +729,7 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b14';
+  let diag = 'b15';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
