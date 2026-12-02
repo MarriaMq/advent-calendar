@@ -638,11 +638,14 @@ function loadVimeoSdk(){
 }
 /* аналитика видео: включил / посмотрел половину / досмотрел — по одному разу за открытие шторки */
 let vidSent = {};
-function vidMark(kind){
+/* если в дне несколько видео — каждое считается отдельно, номер пишется в «Деталь» («видео 2») */
+function vidIndex(el){ const all = [...sBody.querySelectorAll('video, iframe')]; return all.length > 1 ? all.indexOf(el) + 1 : 0; }
+function vidMark(kind, n){
   const day = curDay >= 0 ? dayLabel(curDay) : '';
   const ev = { play: 'включил видео', half: 'посмотрел половину видео', done: 'досмотрел видео' }[kind];
-  if (!ev || vidSent[kind]) return;
-  vidSent[kind] = 1; track(ev, day);
+  const key = kind + (n || 0);
+  if (!ev || vidSent[key]) return;
+  vidSent[key] = 1; track(ev, day, n ? `видео ${n}` : '');
 }
 /* те же события из плеера Vimeo (через его официальную библиотеку) */
 function hookVimeo(){
@@ -651,22 +654,23 @@ function hookVimeo(){
   loadVimeoSdk().then(() => frames.forEach(f => {
     if (!f.isConnected) return;
     try {
-      const pl = new Vimeo.Player(f);
-      pl.on('play', () => vidMark('play'));
-      pl.on('timeupdate', d => { const p = d && d.percent || 0; if (p >= 0.5) vidMark('half'); if (p >= 0.95) vidMark('done'); });
-      pl.on('ended', () => { vidMark('half'); vidMark('done'); });
+      const pl = new Vimeo.Player(f), n = vidIndex(f);
+      pl.on('play', () => vidMark('play', n));
+      pl.on('timeupdate', d => { const p = d && d.percent || 0; if (p >= 0.5) vidMark('half', n); if (p >= 0.95) vidMark('done', n); });
+      pl.on('ended', () => { vidMark('half', n); vidMark('done', n); });
     } catch(_) {}
   })).catch(() => {});
 }
 sBody.addEventListener('play', e => {
-  if (e.target.tagName !== 'VIDEO' || vidSent.play) return;
-  vidSent.play = 1; track('включил видео', curDay >= 0 ? dayLabel(curDay) : '');
+  if (e.target.tagName !== 'VIDEO') return;
+  sBody.querySelectorAll('video').forEach(o => { if (o !== e.target && !o.paused) o.pause(); });   // играет только одно видео
+  vidMark('play', vidIndex(e.target));
 }, true);
 sBody.addEventListener('timeupdate', e => {
   const v = e.target; if (v.tagName !== 'VIDEO' || !v.duration) return;
   const p = v.currentTime / v.duration, day = curDay >= 0 ? dayLabel(curDay) : '';
-  if (p >= 0.5 && !vidSent.half) { vidSent.half = 1; track('посмотрел половину видео', day); }
-  if (p >= 0.95 && !vidSent.done) { vidSent.done = 1; track('досмотрел видео', day); }
+  if (p >= 0.5) vidMark('half', vidIndex(v));
+  if (p >= 0.95) vidMark('done', vidIndex(v));
 }, true);
 sBody.addEventListener('click', e => {
   const b = e.target.closest('[data-rate]'); if (!b) return;
@@ -698,8 +702,9 @@ function openDay(i){
       <p>${esc(d.desc.replace(/\n/g,' '))}</p>`;
   }
   const blocks = soon ? null : (SERVER_DAYS[i] || [{ text: d.desc.replace(/\n/g,' ') }, { video:'' }]);
-  const hasVideo = !!blocks && blocks.some(b => b && b.video);
-  sImg.hidden = hasVideo;                                   // есть видео — оно встаёт вместо фото
+  const nVid = blocks ? blocks.filter(b => b && b.video).length : 0;
+  const hasVideo = nVid === 1;                              // одно видео — встаёт вместо фото; несколько — остаются на своих местах в тексте
+  sImg.hidden = hasVideo;
   if (blocks) {
     const ordered = hasVideo ? blocks.filter(b => b.video).concat(blocks.filter(b => !b.video)) : blocks;
     sBody.innerHTML = ordered.map(blockHTML).join('');
@@ -771,7 +776,7 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b16';
+  let diag = 'b17';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
