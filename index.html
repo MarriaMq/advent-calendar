@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://advent-kalendar.pages.dev">
+<link rel="preconnect" href="https://player.vimeo.com">
+<link rel="preconnect" href="https://f.vimeocdn.com">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   /* Всё построено в единицах макета: ширина макета = 1080.
@@ -556,6 +558,7 @@ function applyAccess(r){
 /* заранее «будим» видео: Cloudflare проверяет пропуск, пока человек ещё листает календарь */
 function warmVideos(){
   Object.values(SERVER_DAYS).forEach(bl => (bl || []).forEach(b => {
+    if (b && isVimeo(b.video)) { loadVimeoSdk().catch(() => {}); return; }
     if (b && typeof b.video === 'string' && /^https:\/\/advent-kalendar\.pages\.dev\/v\//.test(b.video))
       try { fetch(b.video, { method: 'HEAD', mode: 'no-cors', cache: 'no-store' }).catch(() => {}); } catch(_) {}
   }));
@@ -601,7 +604,7 @@ function videoHTML(src, poster){
   if (!src) return `<div class="video"><div class="vph">здесь будет видео</div></div>`;
   if (/\.(mp4|webm|mov)(\?|$)/i.test(src)) return `<div class="video"><video src="${esc(src)}"${poster ? ` poster="${esc(poster)}"` : ''} controls playsinline preload="metadata" controlslist="nodownload" disableremoteplayback oncontextmenu="return false"></video></div>
     <div class="speed" role="group" aria-label="скорость">${[1,1.25,1.5,2].map(r => `<button type="button" data-rate="${r}"${r===1?' class="on"':''}>${String(r).replace('.',',')}×</button>`).join('')}</div>`;
-  return `<div class="video"><iframe src="${esc(src)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
+  return `<div class="video"><iframe src="${esc(vimeoSrc(src))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
 }
 function blockHTML(b){
   if ('video' in b) return videoHTML(b.video, b.poster || (b.video && curDay >= 0 ? `posters/${String(curDay+1).padStart(2,'0')}.webp` : ''));   // обложка: posters/NN.webp (NN как у фото дня)
@@ -615,8 +618,46 @@ function blockHTML(b){
                        <span class="tx"><b>${esc(b.name || b.link)}</b><small>${esc(b.note || new URL(b.link).hostname)}</small></span><span class="go" aria-hidden="true">›</span></a>`;
   return '';
 }
+/* Vimeo: только наш сайт может показывать видео (ограничение по домену в настройках Vimeo) */
+const isVimeo = src => /^https:\/\/player\.vimeo\.com\/video\//.test(src || '');
+function vimeoSrc(src){
+  if (!isVimeo(src)) return src;
+  try { const u = new URL(src); ['playsinline', 'dnt'].forEach(k => u.searchParams.set(k, '1')); u.searchParams.set('autopause', '0'); return u.href; } catch(_) { return src; }
+}
+let vimeoSdk = null;
+function loadVimeoSdk(){
+  if (vimeoSdk) return vimeoSdk;
+  vimeoSdk = new Promise((ok, fail) => {
+    if (window.Vimeo && window.Vimeo.Player) return ok();
+    const s = document.createElement('script');
+    s.src = 'https://player.vimeo.com/api/player.js'; s.async = true;
+    s.onload = ok; s.onerror = () => { vimeoSdk = null; fail(); };
+    document.head.appendChild(s);
+  });
+  return vimeoSdk;
+}
 /* аналитика видео: включил / посмотрел половину / досмотрел — по одному разу за открытие шторки */
 let vidSent = {};
+function vidMark(kind){
+  const day = curDay >= 0 ? dayLabel(curDay) : '';
+  const ev = { play: 'включил видео', half: 'посмотрел половину видео', done: 'досмотрел видео' }[kind];
+  if (!ev || vidSent[kind]) return;
+  vidSent[kind] = 1; track(ev, day);
+}
+/* те же события из плеера Vimeo (через его официальную библиотеку) */
+function hookVimeo(){
+  const frames = [...sBody.querySelectorAll('iframe')].filter(f => isVimeo(f.src));
+  if (!frames.length) return;
+  loadVimeoSdk().then(() => frames.forEach(f => {
+    if (!f.isConnected) return;
+    try {
+      const pl = new Vimeo.Player(f);
+      pl.on('play', () => vidMark('play'));
+      pl.on('timeupdate', d => { const p = d && d.percent || 0; if (p >= 0.5) vidMark('half'); if (p >= 0.95) vidMark('done'); });
+      pl.on('ended', () => { vidMark('half'); vidMark('done'); });
+    } catch(_) {}
+  })).catch(() => {});
+}
 sBody.addEventListener('play', e => {
   if (e.target.tagName !== 'VIDEO' || vidSent.play) return;
   vidSent.play = 1; track('включил видео', curDay >= 0 ? dayLabel(curDay) : '');
@@ -664,6 +705,7 @@ function openDay(i){
     sBody.innerHTML = ordered.map(blockHTML).join('');
   }
   vidSent = {};
+  hookVimeo();
   sheet.scrollTop = 0;
   document.body.classList.add('open');
   typeof paintTG === 'function' && paintTG();
@@ -729,7 +771,7 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b15';
+  let diag = 'b16';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
