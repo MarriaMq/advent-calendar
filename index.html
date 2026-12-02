@@ -566,7 +566,7 @@ function warmVideos(){
 function cachedAccess(){
   try {
     const c = JSON.parse(localStorage.getItem(ACC_KEY) || 'null');
-    if (c && c.id && c.id === myId() && c.r && c.r.today === kyivToday() && Date.now() - c.t < ACC_TTL) return c.r;
+    if (c && c.id && c.id === myId() && c.r && !c.r.admin && c.r.today === kyivToday() && Date.now() - c.t < ACC_TTL) return c.r;   // админам — всегда свежее, чтобы сразу видеть правки
   } catch(_) {}
   return null;
 }
@@ -776,7 +776,7 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b17';
+  let diag = 'b18';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
