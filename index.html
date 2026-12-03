@@ -199,6 +199,7 @@
   .sheet h2{font-size:30px;line-height:1;letter-spacing:-.03em;font-weight:400;text-transform:uppercase;margin-bottom:14px}
   .sheet .cover{width:100%;max-height:300px;object-fit:cover;display:block;margin:0 0 18px}
   .sheet p{font-size:15px;line-height:1.5;margin-bottom:14px}
+  .sheet .video + h3,.sheet .pic + h3,.sheet .speed + h3{margin-top:4px}   /* подпись прижата к своему видео/фото */
   .sheet h3{font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:22px 0 10px}
   .tag{display:inline-block;font-size:12px;letter-spacing:.02em;margin-bottom:10px}
   .tag::before{content:"//"}
@@ -705,11 +706,16 @@ function openDay(i){
       <p>${esc(d.desc.replace(/\n/g,' '))}</p>`;
   }
   const blocks = soon ? null : (SERVER_DAYS[i] || [{ text: d.desc.replace(/\n/g,' ') }, { video:'' }]);
-  const nVid = blocks ? blocks.filter(b => b && b.video).length : 0;
-  const hasVideo = nVid === 1;                              // одно видео — встаёт вместо фото; несколько — остаются на своих местах в тексте
-  sImg.hidden = hasVideo;
+  /* порядок внутри задания: сначала видео/фото, под ним подпись (заголовок + текст).
+     Блоки делятся на пункты по заголовкам; в каждом пункте медиа встаёт первым.
+     Если в задании есть видео или фото — фото дня с главного экрана внутри не показываем. */
+  const isMedia = b => b && (b.video || b.image);
+  const hasMedia = !!blocks && blocks.some(isMedia);
+  sImg.hidden = hasMedia;
   if (blocks) {
-    const ordered = hasVideo ? blocks.filter(b => b.video).concat(blocks.filter(b => !b.video)) : blocks;
+    const groups = [];
+    blocks.forEach(b => { if (!groups.length || (b && b.heading)) groups.push([]); groups[groups.length - 1].push(b); });
+    const ordered = groups.flatMap(g => g.filter(isMedia).concat(g.filter(b => !isMedia(b))));
     sBody.innerHTML = ordered.map(blockHTML).join('');
   }
   vidSent = {};
@@ -779,7 +785,7 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b19';
+  let diag = 'b20';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
