@@ -220,6 +220,8 @@
   .bullets{list-style:none;margin:0 0 14px}
   .bullets li{position:relative;padding-left:18px;font-size:15px;line-height:1.5;margin-bottom:4px}
   .bullets li::before{content:"•";position:absolute;left:2px;top:0}
+  .pic{display:flex;justify-content:center;margin:6px 0 18px}
+  .pic img{display:block;width:min(68%,320px);height:auto;border-radius:10px;background:rgba(27,27,27,.08)}
   .video{position:relative;aspect-ratio:16/9;background:rgba(27,27,27,.08);margin:6px 0 16px;overflow:hidden}
   .video iframe,.video video{position:absolute;inset:0;width:100%;height:100%;border:0}
   .video .vph{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px}
@@ -608,6 +610,7 @@ function videoHTML(src, poster){
 }
 function blockHTML(b){
   if ('video' in b) return videoHTML(b.video, b.poster || (b.video && curDay >= 0 ? `posters/${String(curDay+1).padStart(2,'0')}.webp` : ''));   // обложка: posters/NN.webp (NN как у фото дня)
+  if (b.image)      return `<figure class="pic"><img src="${esc(b.image)}" alt="${esc(b.alt || '')}" decoding="async"${b.w && b.h ? ` width="${+b.w}" height="${+b.h}"` : ''}></figure>`;
   if (b.heading)    return `<h3>${esc(b.heading)}</h3>`;
   if (b.text)       return b.text.split(/\n\n+/).map(p => `<p>${esc(p).replace(/\n/g,'<br>')}</p>`).join('');
   if (b.bullets)    return `<ul class="bullets">${b.bullets.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
@@ -776,7 +779,7 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b18';
+  let diag = 'b19';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
