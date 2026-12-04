@@ -588,6 +588,34 @@ function loadAccess(){
     })
     .catch(() => setGate('error'));
 }
+/* видео не загрузилось (пропуск устарел или сервер его забыл) — берём свежие пропуска и перезапускаем это видео, один раз */
+let refreshing = null;
+function refreshAccess(){
+  if (refreshing) return refreshing;
+  try { localStorage.removeItem(ACC_KEY); } catch(_) {}
+  refreshing = fetch(STATS_URL, { method: 'POST', body: JSON.stringify({ action: 'content', initData: INIT }) })
+    .then(r => r.json())
+    .then(r => {
+      if (!r || !r.ok || !r.paid) throw new Error('no access');
+      SERVER_DAYS = r.days || {};
+      try { localStorage.setItem(ACC_KEY, JSON.stringify({ id: myId(), t: Date.now(), r })); } catch(_) {}
+      warmVideos();
+      return r;
+    })
+    .finally(() => { setTimeout(() => { refreshing = null; }, 30000); });
+  return refreshing;
+}
+document.addEventListener('error', e => {
+  const v = e.target;
+  if (!v || v.tagName !== 'VIDEO' || !sBody.contains(v) || v.dataset.retried) return;
+  v.dataset.retried = '1';
+  const day = curDay, n = [...sBody.querySelectorAll('video')].indexOf(v);
+  refreshAccess().then(() => {
+    if (curDay !== day || !v.isConnected) return;
+    const fresh = (SERVER_DAYS[day] || []).filter(b => b && typeof b.video === 'string' && /\.(mp4|webm|mov)(\?|$)/i.test(b.video))[n];
+    if (fresh && fresh.video !== v.getAttribute('src')) { v.src = fresh.video; v.load(); }
+  }).catch(() => {});
+}, true);
 canvas.addEventListener('click', e => {
   const hit = e.target.closest('.ph, [data-open]'); if (!hit) return;
   if (ACCESS !== 'ok') { ACCESS === 'loading' ? showToast('секунду, загружаю…') : setGate(ACCESS); return; }
@@ -785,7 +813,7 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b20';
+  let diag = 'b21';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
