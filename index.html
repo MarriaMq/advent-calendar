@@ -223,6 +223,12 @@
   .bullets li::before{content:"•";position:absolute;left:2px;top:0}
   .pic{display:flex;justify-content:center;margin:6px 0 18px}
   .pic.wide img{width:100%;border-radius:0}
+  .rich{font-size:15px;line-height:1.5;margin:0 0 16px;overflow-wrap:anywhere}
+  .rich b{font-weight:600}
+  .rich u{text-decoration-color:var(--muted);text-underline-offset:3px}
+  .rich a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+  .rich blockquote{border-left:2px solid var(--ink);padding:4px 0 4px 12px;margin:14px 0}
+  .pending{font-size:14px;line-height:1.45;color:var(--muted);font-style:italic;padding:14px;border:1px dashed var(--line);border-radius:12px;margin:6px 0 16px}
   .kv{margin:0 0 14px}
   .kv dt{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-top:14px}
   .kv dd{margin:3px 0 0;font-size:15px;line-height:1.45}
@@ -553,7 +559,7 @@ function setupAdmin(){
 }
 /* ответ сервера запоминается на телефоне на 5 часов (пропуск на видео живёт 6):
    повторное открытие показывает календарь сразу, без ожидания Google */
-const ACC_KEY = 'advAcc1', ACC_TTL = 5 * 3600 * 1000;
+const ACC_KEY = 'advAcc2', ACC_TTL = 5 * 3600 * 1000;
 const kyivToday = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kiev' }).format(new Date()); } catch(_) { return ''; } };
 const myId = () => { try { return String(TG.initDataUnsafe.user.id || ''); } catch(_) { return ''; } };
 function applyAccess(r){
@@ -641,8 +647,28 @@ function videoHTML(src, poster){
     <div class="speed" role="group" aria-label="скорость">${[1,1.25,1.5,2].map(r => `<button type="button" data-rate="${r}"${r===1?' class="on"':''}>${String(r).replace('.',',')}×</button>`).join('')}</div>`;
   return `<div class="video"><iframe src="${esc(vimeoSrc(src))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
 }
+/* текст с форматированием из Telegram: цитаты, жирный, курсив, подчёркнутый, ссылки. Пропускаем только эти теги. */
+function richHTML(src){
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(src).replace(/\r/g, '').replace(/\n*(<\/?blockquote>)\n*/gi, '$1').replace(/\n/g, '<br>');
+  const ALLOW = { B:'b', STRONG:'b', I:'i', EM:'i', U:'u', S:'s', BLOCKQUOTE:'blockquote', A:'a', BR:'br', CODE:'code' };
+  const walk = (node, out) => node.childNodes.forEach(n => {
+    if (n.nodeType === 3) { out.appendChild(document.createTextNode(n.data)); return; }
+    if (n.nodeType !== 1) return;
+    const tag = ALLOW[n.tagName]; if (!tag) { walk(n, out); return; }
+    const el = document.createElement(tag);
+    if (tag === 'a') { const h = n.getAttribute('href') || ''; if (/^https:\/\//i.test(h)) { el.href = h; el.target = '_blank'; el.rel = 'noopener'; } }
+    out.appendChild(el); walk(n, el);
+  });
+  const box = document.createElement('div'); box.className = 'rich'; walk(tpl.content, box);
+  while (box.firstChild && box.firstChild.nodeName === 'BR') box.firstChild.remove();
+  while (box.lastChild && box.lastChild.nodeName === 'BR') box.lastChild.remove();
+  return box.outerHTML;
+}
 function blockHTML(b){
   if ('video' in b) return videoHTML(b.video, b.poster || (b.video && curDay >= 0 ? `posters/${String(curDay+1).padStart(2,'0')}.webp` : ''));   // обложка: posters/NN.webp (NN как у фото дня)
+  if (b.html)       return richHTML(b.html);
+  if (b.note)       return `<p class="pending">${esc(b.note)}</p>`;
   if (b.kv)         return `<dl class="kv">${b.kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   if (b.image)      return `<figure class="pic${b.w > b.h ? ' wide' : ''}"><img src="${esc(b.image)}" alt="${esc(b.alt || '')}" decoding="async"${b.w && b.h ? ` width="${+b.w}" height="${+b.h}"` : ''}></figure>`;
   if (b.heading)    return `<h3>${esc(b.heading)}</h3>`;
@@ -739,11 +765,14 @@ function openDay(i){
       <p>${esc(d.desc.replace(/\n/g,' '))}</p>`;
   }
   /* день уже вышел, а в запомненном ответе сервера его ещё нет (материал добавили позже) — один раз тихо берём свежий */
-  if (!soon && !SERVER_DAYS[i] && ACCESS === 'ok' && !openDay['tried' + i]) {
-    openDay['tried' + i] = 1;
+  const pending = !soon && !SERVER_DAYS[i] && ACCESS === 'ok';
+  if (pending && Date.now() - (openDay['tried' + i] || 0) > 60000) {
+    openDay['tried' + i] = Date.now();
     refreshAccess().then(() => { if (curDay === i && SERVER_DAYS[i] && document.body.classList.contains('open')) openDay(i); }).catch(() => {});
   }
-  const blocks = soon ? null : (SERVER_DAYS[i] || [{ text: d.desc.replace(/\n/g,' ') }, { video:'' }]);
+  const blocks = soon ? null : (SERVER_DAYS[i] || (pending
+    ? [{ text: d.desc.replace(/\n/g,' ') }, { note: 'материал готовится и появится здесь совсем скоро — загляни чуть позже' }]
+    : [{ text: d.desc.replace(/\n/g,' ') }, { video:'' }]));
   /* порядок внутри задания: сначала видео/фото, под ним подпись (заголовок + текст).
      Блоки делятся на пункты по заголовкам; в каждом пункте медиа встаёт первым.
      Если в задании есть видео или фото — фото дня с главного экрана внутри не показываем. */
@@ -823,14 +852,14 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b23';
+  let diag = 'b24';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
   track('открыл календарь', '', diag);
 }, 1500);
 sBody.addEventListener('click', e => {
-  const a = e.target.closest('a.row'); if (!a) return;
+  const a = e.target.closest('a.row, .rich a[href]'); if (!a) return;
   const i = curDay;
   /* в Telegram ссылки открываем его встроенным браузером (telegra.ph — сразу мгновенным просмотром) */
   if (IN_TG && !a.hasAttribute('download') && /^https?:/.test(a.href) && TG.openLink) { e.preventDefault(); try { TG.openLink(a.href, { try_instant_view: true }); } catch(_) { location.href = a.href; } }
