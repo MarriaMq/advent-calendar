@@ -738,6 +738,11 @@ function openDay(i){
       <small>((${dd(dt)})) ${WD[dt.getDay()]}, ${n === 1 ? 'уже завтра' : `через ${n} ${plural(n,'день','дня','дней')}`}</small></span></div>
       <p>${esc(d.desc.replace(/\n/g,' '))}</p>`;
   }
+  /* день уже вышел, а в запомненном ответе сервера его ещё нет (материал добавили позже) — один раз тихо берём свежий */
+  if (!soon && !SERVER_DAYS[i] && ACCESS === 'ok' && !openDay['tried' + i]) {
+    openDay['tried' + i] = 1;
+    refreshAccess().then(() => { if (curDay === i && SERVER_DAYS[i] && document.body.classList.contains('open')) openDay(i); }).catch(() => {});
+  }
   const blocks = soon ? null : (SERVER_DAYS[i] || [{ text: d.desc.replace(/\n/g,' ') }, { video:'' }]);
   /* порядок внутри задания: сначала видео/фото, под ним подпись (заголовок + текст).
      Блоки делятся на пункты по заголовкам; в каждом пункте медиа встаёт первым.
@@ -818,7 +823,7 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b22';
+  let diag = 'b23';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
