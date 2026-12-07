@@ -263,7 +263,6 @@
     <span>ne(w) content dump</span><span>2027</span><span>content advent calendar</span><span>by dasha.brisaniuk</span>
   </header>
   <h1 class="hero"><img src="images/hero.png" alt="new ((conten advent)) calendar" width="1496" height="516"></h1>
-  <p class="start">старт 01.12</p>
   <p class="tagline"><span>заходим в 2027</span><span>не с обещаниями, а с готовым</span><span>контентом, который нативно</span><span>продаёт</span></p>
 </div></div>
 
@@ -856,7 +855,7 @@ function paintTG(){
 /* аналитика: открытие календаря и клики по ссылкам/файлам в шторке */
 loadAccess();
 
-/* при входе лента сама прокручивается к сегодняшнему дню: его фото встаёт по центру видимой части экрана */
+/* при входе лента сама прокручивается к сегодняшнему дню: он встаёт первым сразу под шапкой */
 (function(){
   let touched = false;
   ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(ev => list.addEventListener(ev, () => { touched = true; }, { passive: true, once: true }));
@@ -868,13 +867,11 @@ loadAccess();
   function toToday(){
     if (touched || document.body.classList.contains('open')) return;
     const day = canvas.querySelector(`.day[data-i="${todayIndex()}"]`); if (!day) return;
-    const ph = day.querySelector('.ph') || day;
     const topH = document.getElementById('top').offsetHeight;
-    const clubEl = document.getElementById('club');
-    const bottomH = clubEl ? Math.max(0, innerHeight - clubEl.getBoundingClientRect().top) : 0;
-    const visCenter = topH + (innerHeight - topH - bottomH) / 2;
-    const r = ph.getBoundingClientRect();
-    const target = Math.max(0, list.scrollTop + r.top + r.height / 2 - visCenter);
+    /* верх дня — самый верхний из его элементов («неделя((2))», дата, фото) */
+    const tops = [...day.children].map(el => el.getBoundingClientRect().top).filter(Number.isFinite);
+    const dayTop = tops.length ? Math.min(...tops) : day.getBoundingClientRect().top;
+    const target = Math.max(0, list.scrollTop + dayTop - topH - 6);   // сегодняшний день — сразу под шапкой
     list.scrollTop = target;
     check(true); parallax();
   }
@@ -883,7 +880,7 @@ loadAccess();
 })();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b26';
+  let diag = 'b27';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
