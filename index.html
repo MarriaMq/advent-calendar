@@ -868,10 +868,12 @@ loadAccess();
     if (touched || document.body.classList.contains('open')) return;
     const day = canvas.querySelector(`.day[data-i="${todayIndex()}"]`); if (!day) return;
     const topH = document.getElementById('top').offsetHeight;
-    /* верх дня — самый верхний из его элементов («неделя((2))», дата, фото) */
-    const tops = [...day.children].map(el => el.getBoundingClientRect().top).filter(Number.isFinite);
-    const dayTop = tops.length ? Math.min(...tops) : day.getBoundingClientRect().top;
-    const target = Math.max(0, list.scrollTop + dayTop - topH - 6);   // сегодняшний день — сразу под шапкой
+    /* верхний край фото сегодняшнего дня ровно по нижнему краю шапки: от вчерашнего фото не видно ни полоски */
+    const ph = day.querySelector('.ph') || day;
+    const prevDay = canvas.querySelector(`.day[data-i="${todayIndex() - 1}"] .ph`);
+    const headBottom = document.getElementById('top').getBoundingClientRect().bottom;
+    const edge = Math.max(ph.getBoundingClientRect().top, prevDay ? prevDay.getBoundingClientRect().bottom : -Infinity);   // вчерашнее фото может заходить на 1px
+    const target = Math.max(0, Math.ceil(list.scrollTop + edge - headBottom) + 1);
     list.scrollTop = target;
     check(true); parallax();
   }
@@ -880,7 +882,7 @@ loadAccess();
 })();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b27';
+  let diag = 'b29';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
