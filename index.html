@@ -661,6 +661,11 @@ function richHTML(src){
     out.appendChild(el); walk(n, el);
   });
   const box = document.createElement('div'); box.className = 'rich'; walk(tpl.content, box);
+  box.querySelectorAll('b, i, u, s').forEach(e => { if (!e.textContent.trim()) e.replaceWith(...e.childNodes); });   // пустое форматирование вокруг переносов
+  box.querySelectorAll('blockquote').forEach(q => {                                                                     // отступы у цитаты даёт CSS, переносы вокруг не нужны
+    while (q.nextSibling && q.nextSibling.nodeName === 'BR') q.nextSibling.remove();
+    while (q.previousSibling && q.previousSibling.nodeName === 'BR') q.previousSibling.remove();
+  });
   while (box.firstChild && box.firstChild.nodeName === 'BR') box.firstChild.remove();
   while (box.lastChild && box.lastChild.nodeName === 'BR') box.lastChild.remove();
   return box.outerHTML;
@@ -852,7 +857,7 @@ function paintTG(){
 loadAccess();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b24';
+  let diag = 'b25';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
