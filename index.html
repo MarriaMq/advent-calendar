@@ -640,9 +640,15 @@ canvas.addEventListener('click', e => {
 
 /* ---------- шторка ---------- */
 const sheet = document.getElementById('sheet'), closeBtn = document.getElementById('closeBtn');
-function videoHTML(src, poster){
+/* пропорции видео: если заданы w/h — блок под них (вертикальное видео не превращается в узкую полоску) */
+function vidBox(w, h){
+  if (!(w > 0 && h > 0)) return '';
+  const r = w / h;
+  return ` style="aspect-ratio:${w}/${h};${r < 1 ? `width:min(100%, calc(62vh * ${r.toFixed(4)}));margin-left:auto;margin-right:auto` : ''}"`;
+}
+function videoHTML(src, poster, w, h){
   if (!src) return `<div class="video"><div class="vph">здесь будет видео</div></div>`;
-  if (/\.(mp4|webm|mov)(\?|$)/i.test(src)) return `<div class="video"><video src="${esc(src)}"${poster ? ` poster="${esc(poster)}"` : ''} controls playsinline preload="metadata" controlslist="nodownload" disableremoteplayback oncontextmenu="return false"></video></div>
+  if (/\.(mp4|webm|mov)(\?|$)/i.test(src)) return `<div class="video"${vidBox(w, h)}><video src="${esc(src)}"${poster ? ` poster="${esc(poster)}"` : ''} controls playsinline preload="metadata" controlslist="nodownload" disableremoteplayback oncontextmenu="return false"></video></div>
     <div class="speed" role="group" aria-label="скорость">${[1,1.25,1.5,2].map(r => `<button type="button" data-rate="${r}"${r===1?' class="on"':''}>${String(r).replace('.',',')}×</button>`).join('')}</div>`;
   return `<div class="video"><iframe src="${esc(vimeoSrc(src))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
 }
@@ -670,7 +676,7 @@ function richHTML(src){
   return box.outerHTML;
 }
 function blockHTML(b){
-  if ('video' in b) return videoHTML(b.video, b.poster || (b.video && curDay >= 0 ? `posters/${String(curDay+1).padStart(2,'0')}.webp` : ''));   // обложка: posters/NN.webp (NN как у фото дня)
+  if ('video' in b) return videoHTML(b.video, b.poster || (b.video && curDay >= 0 ? `posters/${String(curDay+1).padStart(2,'0')}.webp` : ''), b.w, b.h);   // обложка: posters/NN.webp (NN как у фото дня)
   if (b.html)       return richHTML(b.html);
   if (b.note)       return `<p class="pending">${esc(b.note)}</p>`;
   if (b.kv)         return `<dl class="kv">${b.kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
@@ -882,7 +888,7 @@ loadAccess();
 })();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b29';
+  let diag = 'b30';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
