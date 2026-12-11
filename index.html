@@ -222,6 +222,9 @@
   .bullets li{position:relative;padding-left:18px;font-size:15px;line-height:1.5;margin-bottom:4px}
   .bullets li::before{content:"•";position:absolute;left:2px;top:0}
   .pic{display:flex;justify-content:center;margin:6px 0 18px}
+  .dl{display:flex;justify-content:center;margin:-6px 0 30px}
+  .dl-btn{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:999px;background:var(--pill);color:var(--ink);font-size:15px;text-decoration:none;border:0;cursor:pointer}
+  .dl-btn:active{opacity:.7}
   .pic.wide img{width:100%;border-radius:0}
   .rich{font-size:15px;line-height:1.5;margin:0 0 16px;overflow-wrap:anywhere}
   .rich b{font-weight:600}
@@ -677,6 +680,7 @@ function richHTML(src){
 }
 function blockHTML(b){
   if ('video' in b) return videoHTML(b.video, b.poster || (b.video && curDay >= 0 ? `posters/${String(curDay+1).padStart(2,'0')}.webp` : ''), b.w, b.h);   // обложка: posters/NN.webp (NN как у фото дня)
+  if (b.download)   return `<div class="dl"><a class="dl-btn" href="${esc(b.download)}" data-file="${esc(b.file || '')}" target="_blank" rel="noopener"><span aria-hidden="true">↓</span>${esc(b.name || 'скачать')}</a></div>`;
   if (b.html)       return richHTML(b.html);
   if (b.note)       return `<p class="pending">${esc(b.note)}</p>`;
   if (b.kv)         return `<dl class="kv">${b.kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
@@ -792,7 +796,7 @@ function openDay(i){
   if (blocks) {
     const groups = [];
     blocks.forEach(b => { if (!groups.length || (b && b.heading)) groups.push([]); groups[groups.length - 1].push(b); });
-    const ordered = groups.flatMap(g => g.filter(isMedia).concat(g.filter(b => !isMedia(b))));
+    const ordered = groups.flatMap(g => g[0] && g[0].heading ? g.filter(isMedia).concat(g.filter(b => !isMedia(b))) : g);   // без заголовка — порядок как есть (картинка → кнопка)
     sBody.innerHTML = ordered.map(blockHTML).join('');
   }
   vidSent = {};
@@ -888,12 +892,25 @@ loadAccess();
 })();
 /* «открыл календарь» + техническая пометка: сборка, версия Telegram, развернулось ли окно (видно в колонке «Материал») */
 setTimeout(() => {
-  let diag = 'b30';
+  let diag = 'b31';
   try { diag += ` · tg ${TG.version} · ${TG.isFullscreen ? 'fullscreen' : TG.isExpanded ? 'expanded' : 'half'} · ${Math.round(TG.viewportHeight || 0)}/${innerHeight}/${screen.height}${FS_ERR ? ' · fs:' + FS_ERR : ''}`; } catch(_) {}
   /* кто нас открыл: сам Telegram или чужая страница-обёртка (iframe) — в обёртке команды Telegram не доходят */
   try { diag += ` · frame:${window.self !== window.top ? 'yes' : 'no'} · proxy:${window.TelegramWebviewProxy ? 'yes' : 'no'} · ref:${(document.referrer || '-').slice(0, 60)} · host:${location.host} · head:${TG.headerColor || '-'}`; } catch(_) { diag += ' · frame:blocked'; }
   track('открыл календарь', '', diag);
 }, 1500);
+/* «скачать шаблон»: в Telegram — родным окном скачивания (файл сохраняется в «Файлы»), иначе открываем файл */
+sBody.addEventListener('click', e => {
+  const a = e.target.closest('a.dl-btn'); if (!a) return;
+  e.preventDefault();
+  const url = new URL(a.getAttribute('href'), location.href).href, name = a.dataset.file || url.split('/').pop();
+  track('скачал файл', curDay >= 0 ? dayLabel(curDay) : '', name);
+  haptic('impact', 'light');
+  try {
+    if (IN_TG && TG.downloadFile && TG.isVersionAtLeast && TG.isVersionAtLeast('8.0')) { TG.downloadFile({ url, file_name: name }); return; }
+  } catch(_) {}
+  try { if (IN_TG && TG.openLink) { TG.openLink(url); return; } } catch(_) {}
+  window.open(url, '_blank');
+});
 sBody.addEventListener('click', e => {
   const a = e.target.closest('a.row, .rich a[href]'); if (!a) return;
   const i = curDay;
